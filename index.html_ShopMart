@@ -1,1 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ff650c">
+<title>ShopMart - Buy Sell Deliver</title>
 
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+body{
+    font-family:Arial,sans-serif;
+    background:linear-gradient(180deg,#fff4ea 0%,#f4f5f8 260px);
+    color:#202124;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+}
+
+button,input{font:inherit}
+button{cursor:pointer}
+
+/* ---------- SPLASH (shown while checking auto-login) ---------- */
+#splash{
+    position:fixed;inset:0;z-index:100;
+    background:#fff;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;
+}
+#splash .spin{
+    width:42px;height:42px;border-radius:50%;
+    border:4px solid #f4771630;border-top-color:#f47716;
+    animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#splash p{color:#f47716;font-weight:bold;font-size:14px}
+
+/* ---------- HEADER / LOGO ---------- */
+header{
+    background:white;
+    padding:14px 12px 10px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    box-shadow:0 4px 18px #ff65000f;
+    border-bottom:4px solid #f47716;
+    border-radius:0 0 26px 26px;
+}
+
+.logo-wrap{
+    width:190px;height:190px;
+    border-radius:42px;
+    overflow:hidden;
+    background:white;
+    box-shadow:0 10px 28px #f4771630;
+    display:flex;align-items:center;justify-content:center;
+}
+
+.logo{width:100%;height:100%;object-fit:contain;display:block}
+
+.logo-fallback{
+    display:none;flex-direction:column;
+    align-items:center;justify-content:center;
+    width:100%;height:100%;text-align:center;
+}
+.logo-fallback .bag{font-size:70px;line-height:1}
+.logo-fallback .name{font-size:34px;font-weight:900;color:#111}
+.logo-fallback .name span{color:#f47716}
+.logo-fallback .tag{font-size:12px;color:#444;margin-top:4px}
+
+.container{
+    width:100%;max-width:440px;
+    padding:15px;margin:10px auto;flex:1;
+}
+
+.welcome{text-align:center;margin-bottom:20px}
+.welcome h1{color:#f47716;font-size:27px;margin:10px 0}
+.welcome p{color:#888;font-size:13px;margin-top:3px}
+
+.cat{
+    font-size:70px;display:inline-block;
+    animation:cat 2s infinite ease-in-out;
+    filter:drop-shadow(0 10px 7px #0002);
+}
+@keyframes cat{
+    0%,100%{transform:translateY(0) rotate(-5deg) scale(1)}
+    50%{transform:translateY(-12px) rotate(5deg) scale(1.08)}
+}
+
+.card{
+    background:white;padding:23px 19px;
+    border-radius:18px;box-shadow:0 8px 30px #0000000c;
+}
+
+.tabs{display:flex;gap:8px;margin-bottom:22px}
+
+.tab{
+    flex:1;padding:13px;border:0;border-radius:9px;
+    background:#eee;font-weight:bold;color:#555;transition:.2s;
+}
+.tab.active{background:#f47716;color:white}
+
+h2{font-size:23px;margin-bottom:8px}
+
+.subtitle{font-size:13px;color:#888;margin-bottom:20px;line-height:1.5}
+
+.field{margin-bottom:15px}
+.field label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+
+.field input{
+    width:100%;height:49px;padding:0 12px;
+    border:1px solid #ddd;border-radius:9px;
+    background:#fafafa;outline:none;transition:.2s;
+}
+.field input:focus{
+    border-color:#f47716;background:white;
+    box-shadow:0 0 0 3px #f4771620;
+}
+
+.password{position:relative}
+.password input{padding-right:65px}
+
+.toggle{
+    position:absolute;right:10px;top:50%;
+    transform:translateY(-50%);
+    border:0;background:none;color:#f47716;
+    font-size:12px;font-weight:bold;padding:8px;
+}
+
+.primary{
+    width:100%;height:50px;border:0;border-radius:10px;
+    background:linear-gradient(135deg,#ff9b20,#ef4b0a);
+    color:white;font-weight:bold;margin-top:8px;
+    box-shadow:0 5px 12px #f4771630;transition:transform .1s;
+}
+.primary:active{transform:scale(.98)}
+.primary:disabled{opacity:.55;cursor:not-allowed}
+
+.secondary{
+    display:block;width:100%;padding:13px;
+    background:none;border:0;color:#f47716;font-weight:bold;
+}
+
+.row{
+    display:flex;justify-content:flex-end;align-items:center;
+    font-size:12px;margin:5px 0 14px;
+}
+.link-btn{width:auto;padding:6px 0;display:inline-block;font-size:12px}
+
+.message{
+    display:none;padding:12px;margin-bottom:15px;
+    border-radius:8px;font-size:13px;overflow-wrap:anywhere;
+}
+.message.error{display:block;background:#fff0f0;color:#d63031}
+.message.success{display:block;background:#e9fff0;color:#168348}
+
+.hidden{display:none!important}
+
+.dashboard{
+    background:white;padding:22px;
+    border-radius:16px;box-shadow:0 5px 25px #0001;
+}
+.dashboard h2{color:#f47716}
+
+.profile{
+    background:#f5f5f7;padding:13px;margin:10px 0;
+    border-radius:9px;font-size:13px;overflow-wrap:anywhere;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.profile .val{flex:1;user-select:text;-webkit-user-select:text}
+
+.copy{
+    border:0;background:#f47716;color:white;
+    font-size:11px;font-weight:bold;
+    padding:7px 11px;border-radius:7px;flex-shrink:0;
+}
+.copy.done{background:#168348}
+
+.footer{text-align:center;color:#999;font-size:11px;padding:20px}
+
+/* ---------- OTP MODAL ---------- */
+.overlay{
+    position:fixed;inset:0;z-index:50;
+    background:#000a;
+    display:flex;align-items:center;justify-content:center;
+    padding:18px;
+}
+.modal{
+    width:100%;max-width:380px;background:white;
+    border-radius:20px;padding:26px 20px;
+    box-shadow:0 20px 60px #0006;text-align:center;
+    animation:pop .25s ease;
+}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+
+.modal .icon{font-size:46px}
+.modal h3{color:#f47716;font-size:21px;margin:8px 0}
+.modal .info{font-size:13px;color:#666;line-height:1.55;margin-bottom:16px;overflow-wrap:anywhere}
+.modal .info b{color:#202124}
+
+.otp-input{
+    width:100%;height:56px;
+    border:2px solid #ddd;border-radius:12px;
+    background:#fafafa;outline:none;
+    text-align:center;font-size:26px;font-weight:bold;
+    letter-spacing:10px;padding-left:10px;
+}
+.otp-input:focus{border-color:#f47716;background:white;box-shadow:0 0 0 3px #f4771620}
+
+.timer{margin:14px 0 4px;font-size:13px;color:#666}
+.timer b{color:#f47716;font-size:16px}
+.timer.expired b{color:#d63031}
+
+.resend{
+    width:100%;height:46px;margin-top:10px;
+    border-radius:10px;border:2px solid #ddd;
+    background:#f1f1f1;color:#aaa;font-weight:bold;
+}
+.resend:disabled{cursor:not-allowed}
+.resend.ready{
+    border-color:#f47716;background:#fff3e6;color:#f47716;
+    animation:glow 1.2s infinite ease-in-out;
+}
+@keyframes glow{
+    0%,100%{box-shadow:0 0 0 0 #f4771655}
+    50%{box-shadow:0 0 0 8px #f4771600;transform:scale(1.02)}
+}
+
+#otpMsg{margin:12px 0 0}
+
+@media(max-width:360px){
+    .card{padding:17px 13px}
+    .welcome h1{font-size:23px}
+    .logo-wrap{width:160px;height:160px}
+    .otp-input{letter-spacing:6px;font-size:22px}
+}
+</style>
+</head>
+
+<body>
+
+<div id="splash">
+    <div class="spin"></div>
+    <p>ShopMart</p>
+</div>
+
+<header>
+    <div class="logo-wrap">
+        <img class="logo" id="logoImg"
+             src="https://i.postimg.cc/5yVCbFXx/file-00000000d8c48211a80ef6d95a0a0e9e.png"
+             alt="ShopMart Logo">
+        <div class="logo-fallback" id="logoFallback">
+            <div class="bag">🛍️</div>
+            <div class="name">Shop<span>Mart</span></div>
+            <div class="tag">Buy • Sell • Deliver</div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+
+<section class="welcome">
+    <div class="cat">🐱</div>
+    <h1>Welcome to ShopMart!</h1>
+    <p>BUY • SELL • DELIVER</p>
+    <p>Your Marketplace, Your Business.</p>
+</section>
+
+<div id="message" class="message"></div>
+
+<section id="authSection" class="card">
+
+<div class="tabs">
+    <button id="loginTab" class="tab active" type="button">LOGIN</button>
+    <button id="registerTab" class="tab" type="button">REGISTER</button>
+</div>
+
+<!-- LOGIN -->
+<div id="loginView">
+<h2>Welcome Back!</h2>
+<p class="subtitle">Login to your ShopMart account.</p>
+
+<form id="loginForm" novalidate>
+
+<div class="field">
+<label for="loginEmail">Email Address</label>
+<input id="loginEmail" type="email" placeholder="example@gmail.com"
+autocomplete="username" required>
+</div>
+
+<div class="field">
+<label for="loginPassword">Password</label>
+<div class="password">
+<input id="loginPassword" type="password" placeholder="Enter password"
+autocomplete="current-password" required>
+<button type="button" class="toggle" data-target="loginPassword">Show</button>
+</div>
+</div>
+
+<div class="row">
+<button type="button" id="forgotLink" class="secondary link-btn">Forgot Password?</button>
+</div>
+
+<button class="primary" id="loginButton" type="submit">LOGIN TO SHOPMART</button>
+
+<button type="button" class="secondary" id="goRegister">New here? Create an account</button>
+
+</form>
+</div>
+
+<!-- REGISTER -->
+<div id="registerView" class="hidden">
+<h2>Create Account</h2>
+<p class="subtitle">Join the ShopMart marketplace. We will send a verification code to your email.</p>
+
+<form id="registerForm" novalidate>
+
+<div class="field">
+<label for="regName">Full Name</label>
+<input id="regName" type="text" placeholder="Enter your name" autocomplete="name" required>
+</div>
+
+<div class="field">
+<label for="regEmail">Email Address</label>
+<input id="regEmail" type="email" placeholder="example@gmail.com" autocomplete="email" required>
+</div>
+
+<div class="field">
+<label for="regPhone">Mobile Number (Required)</label>
+<input id="regPhone" type="tel" placeholder="+8801XXXXXXXXX" autocomplete="tel" required>
+</div>
+
+<div class="field">
+<label for="regPassword">Password</label>
+<div class="password">
+<input id="regPassword" type="password" placeholder="Minimum 8 characters"
+autocomplete="new-password" required>
+<button type="button" class="toggle" data-target="regPassword">Show</button>
+</div>
+</div>
+
+<div class="field">
+<label for="regConfirm">Confirm Password</label>
+<div class="password">
+<input id="regConfirm" type="password" placeholder="Confirm password"
+autocomplete="new-password" required>
+<button type="button" class="toggle" data-target="regConfirm">Show</button>
+</div>
+</div>
+
+<button class="primary" id="registerButton" type="submit">CONFIRM &amp; SEND CODE</button>
+
+<button type="button" class="secondary" id="goLogin">Already have an account? Login</button>
+
+</form>
+</div>
+
+<!-- FORGOT -->
+<div id="forgotView" class="hidden">
+<h2>Forgot Password?</h2>
+<p class="subtitle">Enter your registered email address to receive a password reset link.</p>
+
+<form id="forgotForm" novalidate>
+<div class="field">
+<label for="forgotEmail">Registered Email</label>
+<input id="forgotEmail" type="email" placeholder="Enter your email" autocomplete="email" required>
+</div>
+<button class="primary" id="forgotButton" type="submit">SEND RESET LINK</button>
+</form>
+
+<button type="button" id="backLogin" class="secondary">← Back to Login</button>
+</div>
+
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="dashboard hidden">
+
+<h2>Welcome to ShopMart! 🛍️</h2>
+
+<p style="font-size:13px;color:#888;margin:10px 0">
+Your account is successfully connected.
+</p>
+
+<div class="profile">
+<div class="val"><b>Name:</b> <span id="userName"></span></div>
+<button type="button" class="copy" data-copy="userName">COPY</button>
+</div>
+
+<div class="profile">
+<div class="val"><b>Email:</b> <span id="userEmail"></span></div>
+<button type="button" class="copy" data-copy="userEmail">COPY</button>
+</div>
+
+<div class="profile">
+<div class="val"><b>Mobile:</b> <span id="userPhone"></span></div>
+<button type="button" class="copy" data-copy="userPhone">COPY</button>
+</div>
+
+<div class="profile">
+<div class="val"><b>Member ID:</b> <span id="userUID"></span></div>
+<button type="button" class="copy" data-copy="userUID">COPY</button>
+</div>
+
+<button class="primary" id="logoutButton" type="button" style="background:#222">LOG OUT</button>
+
+</section>
+
+</main>
+
+<footer class="footer">
+© 2026 ShopMart. All Rights Reserved.
+<br><br>
+BUY • SELL • DELIVER
+</footer>
+
+<!-- OTP MODAL -->
+<div id="otpOverlay" class="overlay hidden">
+<div class="modal">
+    <div class="icon">📧</div>
+    <h3>Verify Your Email</h3>
+    <p class="info">
+        Enter the 6-digit one-time password we sent to<br>
+        <b id="otpEmailText"></b>
+    </p>
+
+    <input id="otpInput" class="otp-input" type="text" inputmode="numeric"
+           maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+
+    <div id="otpTimer" class="timer">Code expires in <b>01:00</b></div>
+
+    <div id="otpMsg" class="message"></div>
+
+    <button id="otpContinue" class="primary" type="button">CONTINUE</button>
+    <button id="otpResend" class="resend" type="button" disabled>REQUEST OTP AGAIN</button>
+    <button id="otpCancel" class="secondary" type="button">Cancel</button>
+</div>
+</div>
+
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+
+import {
+getAuth,
+createUserWithEmailAndPassword,
+signInWithEmailAndPassword,
+sendPasswordResetEmail,
+onAuthStateChanged,
+signOut,
+updateProfile,
+deleteUser,
+setPersistence,
+browserLocalPersistence
+}
+from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
+
+import { getFirestore, doc, setDoc, getDoc, deleteDoc }
+from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+
+/* =====================================================
+   1) EMAILJS SETTINGS  (put your 3 values here later)
+   Get them from https://dashboard.emailjs.com
+   - Public Key : Account -> General
+   - Service ID : Email Services
+   - Template ID: Email Templates
+===================================================== */
+
+const EMAILJS_PUBLIC_KEY  = "3Hbg-0gXLuoRnX2pC";
+const EMAILJS_SERVICE_ID  = "service_uhc1czk";
+const EMAILJS_TEMPLATE_ID = "template_fow0jfd";
+
+/* Template variables used: {{to_email}} {{to_name}} {{otp_code}} {{app_name}} {{valid_minutes}} */
+
+const OTP_SECONDS = 60;      // OTP lifetime (1 minute)
+const OTP_MAX_TRIES = 5;     // wrong attempts allowed
+
+
+/* =====================================================
+   2) FIREBASE CONFIGURATION
+===================================================== */
+
+const firebaseConfig = {
+apiKey: "AIzaSyDXpSM5_worgxL-6pO3W1BsrEQLgHIvfpI",
+authDomain: "shopmart-c7671.firebaseapp.com",
+projectId: "shopmart-c7671",
+storageBucket: "shopmart-c7671.firebasestorage.app",
+messagingSenderId: "669118527940",
+appId: "1:669118527940:web:e81ca3fa6ae148db750c91"
+};
+
+
+/* =====================================================
+   HELPERS
+===================================================== */
+
+const $ = id => document.getElementById(id);
+
+function notify(text,type="error"){
+const box=$("message");
+box.textContent=text;
+box.className="message "+type;
+box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+function clearNotice(){ $("message").className="message"; }
+
+function loading(button,state,original){
+button.disabled=state;
+button.textContent=state?"Please wait...":original;
+}
+
+function normalizePhone(value){
+let phone=value.trim().replace(/[\s().-]/g,"");
+if(phone.startsWith("00")) phone="+"+phone.substring(2);
+if(/^01[3-9]\d{8}$/.test(phone)) phone="+88"+phone;
+if(/^8801[3-9]\d{8}$/.test(phone)) phone="+"+phone;
+if(!/^\+[1-9]\d{7,14}$/.test(phone))
+throw new Error("Enter a valid mobile number with country code.");
+return phone;
+}
+
+function errorMessage(error){
+const code=error?.code||"";
+if(code==="auth/email-already-in-use") return "This email is already registered.";
+if(code==="auth/invalid-credential"||code==="auth/wrong-password"||code==="auth/user-not-found")
+return "Incorrect email or password.";
+if(code==="auth/weak-password") return "Password must contain at least 8 characters.";
+if(code==="auth/invalid-email") return "Invalid email address.";
+if(code==="auth/network-request-failed") return "Internet connection problem.";
+if(code==="auth/too-many-requests") return "Too many attempts. Try again later.";
+if(code==="auth/operation-not-allowed") return "Email/Password sign-in is not enabled in Firebase Authentication.";
+if(code==="auth/api-key-not-valid"||code==="auth/invalid-api-key"||code==="auth/configuration-not-found")
+return "Firebase is not configured correctly.";
+if(code==="permission-denied"||code==="firestore/permission-denied")
+return "Database permission denied. Check your Firestore rules.";
+return error?.message||"Something went wrong.";
+}
+
+function isValidEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+function hideSplash(){ $("splash").classList.add("hidden"); }
+
+
+/* =====================================================
+   LOGO FALLBACK
+===================================================== */
+
+$("logoImg").addEventListener("error",()=>{
+$("logoImg").style.display="none";
+$("logoFallback").style.display="flex";
+});
+
+
+/* =====================================================
+   PAGE NAVIGATION
+===================================================== */
+
+function showView(view){
+$("loginView").classList.toggle("hidden",view!=="login");
+$("registerView").classList.toggle("hidden",view!=="register");
+$("forgotView").classList.toggle("hidden",view!=="forgot");
+$("loginTab").classList.toggle("active",view==="login"||view==="forgot");
+$("registerTab").classList.toggle("active",view==="register");
+}
+
+$("loginTab").onclick=()=>{ clearNotice(); showView("login"); };
+$("registerTab").onclick=()=>{ clearNotice(); showView("register"); };
+$("goRegister").onclick=()=>{ clearNotice(); showView("register"); };
+$("goLogin").onclick=()=>{ clearNotice(); showView("login"); };
+$("backLogin").onclick=()=>{ clearNotice(); showView("login"); };
+
+$("forgotLink").onclick=()=>{
+const value=$("loginEmail").value.trim();
+if(value.includes("@")) $("forgotEmail").value=value;
+clearNotice();
+showView("forgot");
+};
+
+
+/* =====================================================
+   SHOW / HIDE PASSWORD
+===================================================== */
+
+document.querySelectorAll(".toggle").forEach(button=>{
+button.onclick=()=>{
+const input=$(button.dataset.target);
+if(input.type==="password"){
+input.type="text"; button.textContent="Hide";
+}else{
+input.type="password"; button.textContent="Show";
+}
+};
+});
+
+
+/* =====================================================
+   COPY BUTTONS
+===================================================== */
+
+async function copyText(text){
+try{
+await navigator.clipboard.writeText(text);
+return true;
+}catch(e){
+try{
+const t=document.createElement("textarea");
+t.value=text;
+t.style.position="fixed";
+t.style.opacity="0";
+document.body.appendChild(t);
+t.select();
+const ok=document.execCommand("copy");
+document.body.removeChild(t);
+return ok;
+}catch(err){ return false; }
+}
+}
+
+document.querySelectorAll(".copy").forEach(btn=>{
+btn.onclick=async()=>{
+const text=$(btn.dataset.copy).textContent.trim();
+if(!text||text==="Loading..."||text==="Unavailable"||text==="Not available"){
+notify("Nothing to copy yet.");
+return;
+}
+const ok=await copyText(text);
+btn.textContent=ok?"COPIED ✓":"FAILED";
+btn.classList.toggle("done",ok);
+setTimeout(()=>{ btn.textContent="COPY"; btn.classList.remove("done"); },1500);
+};
+});
+
+
+/* =====================================================
+   FIREBASE INIT
+===================================================== */
+
+let auth,database;
+let firebaseReady=false;
+
+try{
+const app=initializeApp(firebaseConfig);
+auth=getAuth(app);
+database=getFirestore(app);
+// AUTO LOGIN: session is kept on the device until the user taps LOG OUT
+// (or deletes the app / clears its data)
+setPersistence(auth,browserLocalPersistence).catch(()=>{});
+firebaseReady=true;
+}catch(error){
+console.error(error);
+}
+
+function needFirebase(){
+if(!firebaseReady){
+notify("Firebase could not start. Check your internet and keys.");
+return false;
+}
+return true;
+}
+
+let registering=false; // blocks the auto dashboard while registration is running
+
+
+/* =====================================================
+   EMAIL OTP (EmailJS)
+===================================================== */
+
+let pending=null;       // {name,email,phone,password}
+let otpCode=null;
+let otpExpiresAt=0;
+let otpTries=0;
+let otpTimerId=null;
+
+function emailjsReady(){
+return !EMAILJS_PUBLIC_KEY.startsWith("YOUR_")
+    && !EMAILJS_SERVICE_ID.startsWith("YOUR_")
+    && !EMAILJS_TEMPLATE_ID.startsWith("YOUR_");
+}
+
+function makeOtp(){
+const n=new Uint32Array(1);
+crypto.getRandomValues(n);
+return String(100000+(n[0]%900000));
+}
+
+async function sendOtpEmail(){
+return sendOtpServer();
+if(!emailjsReady())
+throw new Error("Email service is not set up yet. Add your EmailJS keys in the code.");
+
+otpCode=makeOtp();
+otpTries=0;
+
+const controller=new AbortController();
+const timeout=setTimeout(()=>controller.abort(),20000); // 20s max wait
+
+let res;
+try{
+res=await fetch("https://api.emailjs.com/api/v1.0/email/send",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+signal:controller.signal,
+body:JSON.stringify({
+service_id:EMAILJS_SERVICE_ID,
+template_id:EMAILJS_TEMPLATE_ID,
+user_id:EMAILJS_PUBLIC_KEY,
+template_params:{
+to_email:pending.email,
+to_name:pending.name,
+otp_code:otpCode,
+app_name:"ShopMart",
+valid_minutes:String(Math.round(OTP_SECONDS/60))
+}
+})
+});
+}catch(err){
+otpCode=null;
+if(err&&err.name==="AbortError")
+throw new Error("Network is slow. Could not send the code, please try again.");
+throw new Error("No internet connection. Please check your network and try again.");
+}finally{
+clearTimeout(timeout);
+}
+
+if(!res.ok){
+otpCode=null;
+const t=await res.text().catch(()=>"");
+throw new Error("Could not send the code. "+(t||"Check your EmailJS settings."));
+}
+
+otpExpiresAt=Date.now()+OTP_SECONDS*1000;
+startTimer();
+}
+
+function otpMsg(text,type="error"){
+const box=$("otpMsg");
+box.textContent=text;
+box.className="message "+type;
+}
+
+function clearOtpMsg(){ $("otpMsg").className="message"; }
+
+function startTimer(){
+clearInterval(otpTimerId);
+$("otpResend").disabled=true;
+$("otpResend").classList.remove("ready");
+$("otpContinue").disabled=false;
+$("otpTimer").classList.remove("expired");
+tick();
+otpTimerId=setInterval(tick,250);
+}
+
+function tick(){
+const left=Math.max(0,Math.ceil((otpExpiresAt-Date.now())/1000));
+const m=String(Math.floor(left/60)).padStart(2,"0");
+const s=String(left%60).padStart(2,"0");
+
+if(left>0){
+$("otpTimer").innerHTML="Code expires in <b>"+m+":"+s+"</b>";
+}else{
+expireOtp();
+}
+}
+
+function expireOtp(){
+clearInterval(otpTimerId);
+otpCode=null;
+$("otpTimer").classList.add("expired");
+$("otpTimer").innerHTML="Code expired <b>00:00</b>";
+$("otpContinue").disabled=true;
+$("otpResend").disabled=false;
+$("otpResend").classList.add("ready");
+}
+
+function openOtp(){
+$("otpEmailText").textContent=pending.email;
+$("otpInput").value="";
+clearOtpMsg();
+$("otpOverlay").classList.remove("hidden");
+setTimeout(()=>$("otpInput").focus(),200);
+}
+
+function closeOtp(){
+clearInterval(otpTimerId);
+otpCode=null;
+pending=null;
+$("otpOverlay").classList.add("hidden");
+}
+
+$("otpInput").addEventListener("input",e=>{
+e.target.value=e.target.value.replace(/\D/g,"").slice(0,6);
+});
+
+$("otpCancel").onclick=()=>{ closeOtp(); };
+
+$("otpResend").onclick=async()=>{
+const btn=$("otpResend");
+btn.disabled=true;
+btn.textContent="Sending...";
+clearOtpMsg();
+try{
+await sendOtpEmail();
+$("otpInput").value="";
+otpMsg("A new code has been sent to your email.","success");
+}catch(error){
+otpMsg(error.message);
+btn.disabled=false;
+btn.classList.add("ready");
+}finally{
+btn.textContent="REQUEST OTP AGAIN";
+}
+};
+
+$("otpContinue").onclick=async()=>{
+clearOtpMsg();
+const entered=$("otpInput").value.trim();
+
+if(entered.length!==6){ otpMsg("Enter the 6-digit code."); return; }
+if(!otpCode||Date.now()>otpExpiresAt){ expireOtp(); otpMsg("Code expired. Request a new one."); return; }
+
+if(entered!==otpCode){
+otpTries++;
+if(otpTries>=OTP_MAX_TRIES){
+expireOtp();
+otpMsg("Too many wrong attempts. Request a new code.");
+}else{
+otpMsg("Wrong code. "+(OTP_MAX_TRIES-otpTries)+" attempts left.");
+}
+return;
+}
+
+// correct OTP -> create the account
+await createAccount();
+};
+
+
+/* =====================================================
+   REGISTRATION
+===================================================== */
+
+$("registerForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(!needFirebase()) return;
+
+const button=$("registerButton");
+const name=$("regName").value.trim();
+const email=$("regEmail").value.trim().toLowerCase();
+const password=$("regPassword").value;
+const confirm=$("regConfirm").value;
+
+if(name.length<2){ notify("Enter your full name."); return; }
+if(!isValidEmail(email)){ notify("Invalid email address."); return; }
+
+let phone;
+try{ phone=normalizePhone($("regPhone").value); }
+catch(error){ notify(error.message); return; }
+
+if(password.length<8){ notify("Password must be at least 8 characters."); return; }
+if(password!==confirm){ notify("Passwords do not match."); return; }
+
+pending={name,email,phone,password};
+
+loading(button,true,"CONFIRM & SEND CODE");
+clearNotice();
+
+try{
+await sendOtpEmail();
+openOtp();
+}catch(error){
+pending=null;
+notify(error.message);
+}finally{
+loading(button,false,"CONFIRM & SEND CODE");
+}
+});
+
+async function createAccount(){
+if(!pending) return;
+
+const btn=$("otpContinue");
+btn.disabled=true;
+btn.textContent="Please wait...";
+registering=true;
+
+const data=pending;
+let user=null;
+
+try{
+const result=await createUserWithEmailAndPassword(auth,data.email,data.password);
+user=result.user;
+
+await updateProfile(user,{displayName:data.name});
+
+await setDoc(doc(database,"users",user.uid),{
+uid:user.uid,
+fullName:data.name,
+email:data.email,
+phone:data.phone,
+emailVerified:true,
+createdAt:Date.now(),
+accountStatus:"active"
+});
+
+closeOtp();
+$("registerForm").reset();
+registering=false;
+
+// go straight to the dashboard
+location.href="dashboard.html";
+
+}catch(error){
+
+if(user){
+await deleteDoc(doc(database,"users",user.uid)).catch(()=>{});
+await deleteUser(user).catch(()=>{});
+await signOut(auth).catch(()=>{});
+}
+
+registering=false;
+
+if(error?.code==="auth/email-already-in-use"){
+closeOtp();
+showView("register");
+notify(errorMessage(error));
+}else{
+otpMsg(errorMessage(error));
+}
+
+}finally{
+registering=false;
+btn.textContent="CONTINUE";
+if(otpCode&&Date.now()<otpExpiresAt) btn.disabled=false;
+}
+}
+
+
+/* =====================================================
+   LOGIN
+===================================================== */
+
+$("loginForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(!needFirebase()) return;
+
+const button=$("loginButton");
+const email=$("loginEmail").value.trim().toLowerCase();
+const password=$("loginPassword").value;
+
+if(!email||!password){ notify("Enter your login details."); return; }
+if(!isValidEmail(email)){ notify("Enter your registered email address."); return; }
+
+loading(button,true,"LOGIN TO SHOPMART");
+
+try{
+await setPersistence(auth,browserLocalPersistence);
+await signInWithEmailAndPassword(auth,email,password);
+clearNotice();
+$("loginPassword").value="";
+}catch(error){
+notify(errorMessage(error));
+}finally{
+loading(button,false,"LOGIN TO SHOPMART");
+}
+});
+
+
+/* =====================================================
+   FORGOT PASSWORD
+===================================================== */
+
+$("forgotForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(!needFirebase()) return;
+
+const button=$("forgotButton");
+const email=$("forgotEmail").value.trim().toLowerCase();
+
+if(!isValidEmail(email)){ notify("Invalid email address."); return; }
+
+loading(button,true,"SEND RESET LINK");
+pending={name:"User",email:email,mode:"reset"};
+try{
+await sendOtpEmail();
+openOtp();
+}catch(error){
+pending=null;
+notify(error.message);
+}finally{
+loading(button,false,"SEND RESET LINK");
+}
+return;
+
+try{
+await sendPasswordResetEmail(auth,email);
+$("forgotForm").reset();
+notify("If this email is registered, a password reset link has been sent.","success");
+setTimeout(()=>showView("login"),3000);
+}catch(error){
+if(error?.code==="auth/user-not-found"){
+notify("If this email is registered, a password reset link has been sent.","success");
+}else{
+notify(errorMessage(error));
+}
+}finally{
+loading(button,false,"SEND RESET LINK");
+}
+});
+
+
+/* =====================================================
+   DASHBOARD
+===================================================== */
+
+async function dashboard(user){
+clearNotice();
+$("authSection").classList.add("hidden");
+$("dashboard").classList.remove("hidden");
+
+$("userName").textContent=user.displayName||"ShopMart Member";
+$("userEmail").textContent=user.email||"Not available";
+$("userUID").textContent=user.uid;
+$("userPhone").textContent="Loading...";
+
+try{
+const result=await getDoc(doc(database,"users",user.uid));
+if(result.exists()){
+const data=result.data();
+$("userName").textContent=data.fullName||user.displayName||"Member";
+$("userPhone").textContent=data.phone||"Not available";
+}else{
+$("userPhone").textContent="Not available";
+}
+}catch(error){
+$("userPhone").textContent="Unavailable";
+}
+}
+
+
+/* =====================================================
+   AUTH SESSION  (AUTO LOGIN)
+===================================================== */
+
+if(firebaseReady){
+onAuthStateChanged(auth,user=>{
+hideSplash();
+if(user&&!registering){
+location.replace("dashboard.html");
+}else if(!user){
+$("dashboard").classList.add("hidden");
+$("authSection").classList.remove("hidden");
+showView("login");
+}
+});
+setTimeout(hideSplash,6000); // safety: never leave the splash stuck
+}else{
+hideSplash();
+}
+
+
+/* =====================================================
+   LOGOUT
+===================================================== */
+
+$("logoutButton").onclick=async()=>{
+if(!needFirebase()) return;
+
+const button=$("logoutButton");
+loading(button,true,"LOG OUT");
+
+try{
+await signOut(auth);
+$("loginPassword").value="";
+setTimeout(()=>notify("Successfully logged out.","success"),150);
+}catch(error){
+notify(errorMessage(error));
+}finally{
+loading(button,false,"LOG OUT");
+}
+};
+/* ===== SERVER OTP (Google Apps Script) ===== */
+const OTP_URL="https://script.google.com/macros/s/AKfycbzOqi80wrBiqz_XYFabEi2-1S8kIXFGn6tJ9sZINTw4qmEM8uUW1aMA38NXjw5nICp_/exec";
+
+async function otpCall(payload){
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),20000);
+  try{
+    const res=await fetch(OTP_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),signal:ctrl.signal});
+    return await res.json();
+  }catch(err){
+    if(err&&err.name==="AbortError")throw new Error("Network is slow. Please try again.");
+    throw new Error("No internet connection. Please try again.");
+  }finally{clearTimeout(t)}
+}
+
+async function sendOtpServer(){
+  const r=await otpCall({action:"send",email:pending.email,name:pending.name});
+  if(!r.ok)throw new Error(r.message||"Could not send the code.");
+  otpCode="server";
+  otpTries=0;
+  otpExpiresAt=Date.now()+OTP_SECONDS*1000;
+  startTimer();
+}
+
+$("otpContinue").onclick=async()=>{
+  clearOtpMsg();
+  if(!pending)return;
+  const entered=$("otpInput").value.trim();
+  if(entered.length!==6){otpMsg("Enter the 6-digit code.");return}
+  if(!otpCode||Date.now()>otpExpiresAt){expireOtp();otpMsg("Code expired. Request a new one.");return}
+  const btn=$("otpContinue");
+  btn.disabled=true;btn.textContent="Please wait...";
+  let r;
+  try{
+ r=await otpCall({action:(pending.mode==="reset"?"reset":"verify"),email:pending.email,otp:entered});
+  }catch(err){
+    otpMsg(err.message);btn.disabled=false;btn.textContent="CONTINUE";return;
+  }
+  btn.textContent="CONTINUE";
+  if(!r.ok){
+    btn.disabled=false;
+    if(/expired|many/i.test(r.message||""))expireOtp();
+    otpMsg(r.message||"Wrong code.");
+    return;
+  }
+if(pending.mode==="reset"){
+closeOtp();
+showView("login");
+notify("OTP verified. We have sent a password reset link to your Gmail. Open the link, set a new password, then login with your new password.","success");
+return;
+}
+await createAccount();
+};
+
+</script>
+
+</body>
+</html>
