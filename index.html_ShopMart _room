@@ -1,1 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
 
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == '7Q1ty8uTIuT9udeTVbMMXe7OVMM2';
+    }
+    function signedIn() { return request.auth != null; }
+
+    match /adminCheck/{doc} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /sellerApplications/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending';
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+     allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && (
+      (resource.data.status == 'rejected' && request.resource.data.status == 'pending')
+      || (resource.data.status in ['approved','blocked']
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['request','warnReply']))
+    ));    
+      allow delete: if isAdmin();
+    }
+
+        match /products/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.sellerId == request.auth.uid
+        && (isAdmin() || get(/databases/$(database)/documents/sellerApplications/$(request.auth.uid)).data.status == 'approved');
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+           .hasAny(['stopped','stopReason','stoppedAt','productId']));
+      allow delete: if isAdmin() || (signedIn()
+        && resource.data.sellerId == request.auth.uid
+        && resource.data.get('stopped', false) != true);
+    }
+
+    match /orders/{id} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && ((request.resource.data.payment == 'COD'
+             && request.resource.data.payStatus == 'cod')
+          || (request.resource.data.payment in ['bKash','Nagad','Rocket']
+             && request.resource.data.payStatus == 'pending'));
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status','cancelReason','cancelNote','cancelledBy','cancelledAt']));
+    }
+
+    match /trx/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
+    match /sellerCodes/{id} {
+      allow create: if isAdmin();
+      allow read, delete: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if isAdmin();
+    }
+  }
+}
