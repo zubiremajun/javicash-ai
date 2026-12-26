@@ -8,70 +8,186 @@ service cloud.firestore {
     }
     function signedIn() { return request.auth != null; }
 
+        function isText(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     match /adminCheck/{doc} {
       allow read: if isAdmin();
       allow write: if false;
     }
 
-    match /sellerApplications/{uid} {
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.status == 'pending';
+    // ---------- users ----------
+    match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-     allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && (
-      (resource.data.status == 'rejected' && request.resource.data.status == 'pending')
-      || (resource.data.status in ['approved','blocked']
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['request','warnReply']))
-    ));    
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','fullName','email','phone',
+             'emailVerified','createdAt','accountStatus'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && isText(request.resource.data.fullName, 1, 200)
+        && isText(request.resource.data.phone, 8, 20)
+        && request.resource.data.accountStatus == 'active';
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && changed().hasOnly(['fullName','phone'])
+        && isText(request.resource.data.fullName, 1, 200)
+        && isText(request.resource.data.phone, 8, 20));
       allow delete: if isAdmin();
     }
 
-        match /products/{id} {
+    // ---------- seller applications ----------
+    function appKeys() {
+      return ['uid','name','email','shopName','address','phone','nidNumber',
+              'licenseNumber','documents','status','createdAt'];
+    }
+    function validApp(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(appKeys()) && d.keys().hasAll(appKeys())
+        && d.uid == uid && d.status == 'pending'
+        && d.email == request.auth.token.email
+        && isText(d.name, 0, 200) && isText(d.shopName, 2, 100)
+        && isText(d.address, 5, 300) && isText(d.phone, 8, 20)
+        && isText(d.nidNumber, 8, 30) && isText(d.licenseNumber, 0, 50)
+        && d.documents.keys().hasOnly(['nidFront','nidBack','shop','license'])
+        && d.documents.keys().hasAll(['nidFront','nidBack','shop'])
+        && d.createdAt is int;
+    }
+    function okNote(k) {
+      return !(k in changed())
+        || (request.resource.data[k].keys().hasOnly(['text','at'])
+            && isText(request.resource.data[k].text, 1, 1000)
+            && request.resource.data[k].at is int);
+    }
+    match /sellerApplications/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid && validApp(uid);
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && (
+        (resource.data.status == 'rejected' && validApp(uid))
+        || (resource.data.status in ['approved','blocked']
+            && changed().hasOnly(['request','warnReply'])
+            && okNote('request') && okNote('warnReply'))));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- products ----------
+    function approvedSeller() {
+      return get(/databases/$(database)/documents/sellerApplications/$(request.auth.uid))
+        .data.status == 'approved';
+    }
+    function validInfo() {
+      let d = request.resource.data;
+      return isText(d.title, 3, 150) && isText(d.category, 1, 50)
+        && isText(d.desc, 0, 3000)
+        && d.price is number && d.price > 0
+        && d.oldPrice is number && d.oldPrice >= 0
+        && d.offerPrice is number && d.offerPrice >= 0 && d.offerPrice < d.price
+        && d.offerEnd is number;
+    }
+    match /products/{id} {
       allow read: if true;
-      allow create: if signedIn()
+      allow create: if isAdmin() || (signedIn() && approvedSeller() && validInfo()
+        && request.resource.data.keys().hasOnly(['title','category','price','oldPrice',
+             'desc','img','imgs','offerPrice','offerEnd','hash','sellerId',
+             'sellerName','createdAt','productId'])
         && request.resource.data.sellerId == request.auth.uid
-        && (isAdmin() || get(/databases/$(database)/documents/sellerApplications/$(request.auth.uid)).data.status == 'approved');
-      allow update: if isAdmin() || (signedIn()
-        && resource.data.sellerId == request.auth.uid
-        && request.resource.data.sellerId == request.auth.uid
-        && !request.resource.data.diff(resource.data).affectedKeys()
-           .hasAny(['stopped','stopReason','stoppedAt','productId']));
-      allow delete: if isAdmin() || (signedIn()
+        && request.resource.data.productId == id
+        && request.resource.data.img.matches('^data:image/(jpeg|png|webp);base64,.*')
+        && request.resource.data.imgs is list && request.resource.data.imgs.size() <= 4
+        && isText(request.resource.data.sellerName, 1, 200)
+        && isText(request.resource.data.hash, 0, 64)
+        && request.resource.data.createdAt is int);
+      allow update: if isAdmin() || (signedIn() && approvedSeller()
+        && resource.data.sellerId == request.auth.uid && validInfo()
+        && changed().hasOnly(['title','category','price','oldPrice','desc',
+             'offerPrice','offerEnd']));
+      allow delete: if isAdmin() || (signedIn() && approvedSeller()
         && resource.data.sellerId == request.auth.uid
         && resource.data.get('stopped', false) != true);
     }
 
+    // ---------- orders ----------
+    function livePrice(p) {
+      return (p.get('offerPrice', 0) > 0
+              && request.time.toMillis() < p.get('offerEnd', 0))
+        ? p.offerPrice : p.price;
+    }
+    function okProduct(i, p) {
+      return p.get('stopped', false) != true
+        && p.sellerId != request.auth.uid && i.sellerId == p.sellerId
+        && i.title == p.title && i.price == livePrice(p);
+    }
+    function okItem(i) {
+      return i.keys().hasOnly(['id','title','price','qty','sellerId'])
+        && i.qty is int && i.qty > 0 && i.qty <= 100
+        && okProduct(i, get(/databases/$(database)/documents/products/$(i.id)).data);
+    }
+    function checkAt(items, n) { return n >= items.size() || okItem(items[n]); }
+    function lineAt(items, n) {
+      return n < items.size() ? items[n].price * items[n].qty : 0;
+    }
+    function okItems(d) {
+      let x = d.items;
+      return x is list && x.size() >= 1 && x.size() <= 8
+        && checkAt(x,0) && checkAt(x,1) && checkAt(x,2) && checkAt(x,3)
+        && checkAt(x,4) && checkAt(x,5) && checkAt(x,6) && checkAt(x,7)
+        && d.total == lineAt(x,0) + lineAt(x,1) + lineAt(x,2) + lineAt(x,3)
+                    + lineAt(x,4) + lineAt(x,5) + lineAt(x,6) + lineAt(x,7);
+    }
+    function okPay(d) {
+      return (d.payment == 'COD' && d.payStatus == 'cod'
+              && d.trx == '' && d.payFrom == '')
+        || (d.payment in ['bKash','Nagad','Rocket'] && d.payStatus == 'pending'
+            && d.trx.matches('^[A-Z0-9]{6,30}$') && isText(d.payFrom, 8, 20)
+            && get(/databases/$(database)/documents/trx/$(d.payment + '_' + d.trx))
+                 .data.uid == request.auth.uid);
+    }
+    function validOrder() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid','buyerName','buyerEmail','phone','phone2',
+             'division','camp','block','subBlock','address','payment','payFrom',
+             'trx','payStatus','status','total','createdAt','items'])
+        && d.uid == request.auth.uid && d.status == 'pending'
+        && d.buyerEmail == request.auth.token.email
+        && isText(d.buyerName, 0, 200)
+        && isText(d.phone, 8, 20) && isText(d.phone2, 0, 20)
+        && isText(d.division, 1, 100) && isText(d.camp, 1, 100)
+        && isText(d.block, 1, 100) && isText(d.subBlock, 1, 100)
+        && isText(d.address, 1, 500)
+        && d.createdAt is int
+        && d.createdAt > request.time.toMillis() - 1800000
+        && d.createdAt < request.time.toMillis() + 1800000
+        && okPay(d) && okItems(d);
+    }
     match /orders/{id} {
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && ((request.resource.data.payment == 'COD'
-             && request.resource.data.payStatus == 'cod')
-          || (request.resource.data.payment in ['bKash','Nagad','Rocket']
-             && request.resource.data.payStatus == 'pending'));
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && validOrder();
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.time.toMillis() < resource.data.createdAt + 36000000
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.cancelledBy == 'customer'
+        && isText(request.resource.data.cancelReason, 1, 200)
+        && isText(request.resource.data.cancelNote, 0, 1000)
+        && changed().hasOnly(['status','cancelReason','cancelNote',
+             'cancelledBy','cancelledAt']));
       allow delete: if isAdmin();
-      allow update: if isAdmin()
-        || (signedIn() && resource.data.uid == request.auth.uid
-          && resource.data.status == 'pending'
-          && request.resource.data.status == 'cancelled'
-          && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status','cancelReason','cancelNote','cancelledBy','cancelledAt']));
     }
 
+    // ---------- payment IDs ----------
     match /trx/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && id.matches('^(bKash|Nagad|Rocket)_[A-Z0-9]{6,30}$')
+        && request.resource.data.keys().hasOnly(['uid','at'])
+        && request.resource.data.uid == request.auth.uid;
       allow read, delete: if isAdmin();
     }
 
     match /sellerCodes/{id} {
-      allow create: if isAdmin();
-      allow read, delete: if isAdmin();
-    }
-
-    match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-      allow read: if isAdmin();
+      allow read, create, delete: if isAdmin();
     }
   }
 }
