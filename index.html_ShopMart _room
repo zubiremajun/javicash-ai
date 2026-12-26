@@ -71,6 +71,103 @@ service cloud.firestore {
             && okNote('request') && okNote('warnReply'))));
       allow delete: if isAdmin();
     }
+        // ---------- seller public ID ----------
+    match /sellerCards/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code ==
+             get(/databases/$(database)/documents/sellerApplications/$(uid)).data.sellerCode;
+    }
+
+    // ---------- chats ----------
+    match /chats/{chatId} {
+      allow read: if signedIn() && (resource.data.buyerId == request.auth.uid
+        || resource.data.sellerId == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId != request.auth.uid
+        && chatId == request.resource.data.buyerId + '_' + request.resource.data.sellerId
+        && exists(/databases/$(database)/documents/sellerApplications/$(request.resource.data.sellerId))
+        && request.resource.data.keys().hasOnly(['buyerId','sellerId','buyerName','sellerName',
+             'productId','lastText','lastAt','lastFrom','readBuyer'])
+        && isText(request.resource.data.buyerName, 1, 200)
+        && isText(request.resource.data.sellerName, 1, 200)
+        && isText(request.resource.data.lastText, 1, 100)
+        && request.resource.data.lastFrom == request.auth.uid;
+
+      allow update: if signedIn() && (
+        (resource.data.buyerId == request.auth.uid
+          && changed().hasOnly(['lastText','lastAt','lastFrom','productId','readBuyer',
+               'buyerName','sellerName']))
+        || (resource.data.sellerId == request.auth.uid
+          && changed().hasOnly(['lastText','lastAt','lastFrom','readSeller'])));
+
+      match /messages/{msgId} {
+        allow read: if signedIn() && request.auth.uid in chatId.split('_');
+        allow create: if signedIn() && request.auth.uid in chatId.split('_')
+          && existsAfter(/databases/$(database)/documents/chats/$(chatId))
+          && request.resource.data.from == request.auth.uid
+          && notBlocked(chatId)
+          && request.resource.data.at is int
+          && ((request.resource.data.type == 'text'
+                && request.resource.data.keys().hasOnly(['from','type','at','text'])
+                && isText(request.resource.data.text, 1, 1000))
+            || (request.resource.data.type == 'voice'
+                && request.resource.data.keys().hasOnly(['from','type','at','audio'])
+                && isText(request.resource.data.audio, 30, 700000))
+            || (request.resource.data.type == 'product'
+                && request.resource.data.keys().hasOnly(['from','type','at','productId'])
+                && isText(request.resource.data.productId, 1, 100)));
+      }
+    }
+        // ---------- chat ticks ----------
+    match /chats/{chatId} {
+      allow update: if signedIn() && (
+        (resource.data.buyerId == request.auth.uid
+          && changed().hasOnly(['dlvBuyer','readBuyer']))
+        || (resource.data.sellerId == request.auth.uid
+          && changed().hasOnly(['dlvSeller','readSeller'])));
+
+      match /messages/{msgId} {
+        allow update: if signedIn() && request.auth.uid in chatId.split('_')
+          && resource.data.from != request.auth.uid
+          && resource.data.type == 'voice'
+          && changed().hasOnly(['heard'])
+          && request.resource.data.heard == true;
+      }
+    }
+        // ---------- block and report ----------
+    function notBlocked(chatId) {
+      let p = chatId.split('_');
+      return !exists(/databases/$(database)/documents/blocks/$(p[0] + '_' + p[1]))
+        && !exists(/databases/$(database)/documents/blocks/$(p[1] + '_' + p[0]));
+    }
+
+    match /blocks/{blockId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid in blockId.split('_'));
+      allow create, update: if signedIn()
+        && request.resource.data.blocker == request.auth.uid
+        && blockId == request.auth.uid + '_' + request.resource.data.blocked
+        && request.resource.data.keys().hasOnly(['blocker','blockerName','blocked',
+             'blockedName','chatId','at']);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.blocker == request.auth.uid);
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.reporter == request.auth.uid
+        && request.auth.uid in request.resource.data.chatId.split('_')
+        && request.resource.data.against in request.resource.data.chatId.split('_')
+        && request.resource.data.against != request.auth.uid
+        && isText(request.resource.data.reason, 3, 1000)
+        && request.resource.data.status == 'new'
+        && request.resource.data.keys().hasOnly(['reporter','reporterName','against',
+             'againstName','chatId','reason','status','at']);
+      allow read, update, delete: if isAdmin();
+    }
 
     // ---------- products ----------
     function approvedSeller() {
